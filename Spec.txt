@@ -1,0 +1,397 @@
+# Implementação de ferramentas mecânicas e eletrônicas no modelador 3D existente
+
+## Objetivo
+
+Expandir o modelador 3D já desenvolvido, transformando-o em uma ferramenta de projeto mecânico paramétrico orientada a impressão 3D, robótica, eletrônica e prototipagem.
+
+**IMPORTANTE:** Não recriar o modelador, não substituir sua interface e não alterar funcionalidades existentes desnecessariamente. Analisar o código atual e adicionar módulos integrados à arquitetura já implementada.
+
+O sistema deverá permitir criar peças mecânicas com medidas exatas, gerar componentes padronizados, posicionar motores, criar estruturas de montagem e simular movimentos e transmissões mecânicas.
+
+## 1. Ferramentas de parafusos, porcas e roscas
+
+Adicionar uma biblioteca paramétrica de elementos de fixação.
+
+### Padrões métricos
+
+Suportar inicialmente:
+
+- M1, M1.2, M1.4, M1.6
+- M2, M2.5, M3, M4
+- M5, M6, M8, M10, M12
+
+Cada padrão deve possuir dados técnicos, incluindo diâmetro nominal, passo de rosca ISO métrica, diâmetro de furação recomendado e dimensões típicas dos elementos de fixação.
+
+Permitir criar:
+
+- Furos passantes.
+- Furos cegos.
+- Furos roscados.
+- Roscas externas.
+- Roscas internas.
+- Rebaixos para cabeça de parafuso.
+- Alojamentos sextavados para porcas.
+- Alojamentos para insertos roscados de latão.
+- Furos escareados.
+- Furos oblongos para ajuste de posição.
+
+### Roscas paramétricas
+
+Implementar criação de roscas com:
+
+- Diâmetro nominal.
+- Passo da rosca.
+- Comprimento roscado.
+- Sentido direito ou esquerdo.
+- Tolerância.
+- Rosca visual simplificada ou geometria helicoidal real.
+
+Utilizar padrões ISO aplicáveis e diferenciar medidas nominais das dimensões de fabricação.
+
+Permitir gerar roscas próprias para impressão 3D, com folgas configuráveis por material e processo.
+
+## 2. Gerador de engrenagens
+
+Criar ferramenta para gerar engrenagens com geometria mecanicamente correta.
+
+### Tipos
+
+- Engrenagem cilíndrica de dentes retos.
+- Engrenagem helicoidal.
+- Engrenagem interna.
+- Cremalheira.
+- Pinhão.
+- Coroa e sem-fim.
+- Polias dentadas GT2.
+- Engrenagens cônicas (fase avançada).
+- Engrenagens planetárias (fase avançada).
+
+### Parâmetros configuráveis
+
+- Módulo.
+- Número de dentes.
+- Ângulo de pressão.
+- Espessura.
+- Diâmetro do eixo.
+- Diâmetro externo calculado.
+- Diâmetro primitivo.
+- Folga entre dentes (backlash).
+- Diâmetro do cubo.
+- Furos de fixação.
+- Tolerância de fabricação.
+
+Utilizar perfil evolvente (involute) para engrenagens cilíndricas.
+
+### Calculadora de transmissão
+
+Permitir selecionar:
+
+- Rotação de entrada em RPM.
+- Torque de entrada em N·m.
+- Relação de transmissão desejada.
+- Número de estágios.
+- Espaço disponível para o conjunto.
+
+O sistema deve calcular e apresentar:
+
+- Número de dentes sugerido.
+- Relação efetiva de transmissão.
+- RPM de saída.
+- Torque de saída estimado.
+- Sentido de rotação.
+- Eficiência estimada configurável.
+- Distância entre centros.
+- Possíveis interferências.
+
+Exemplo:
+
+Entrada: 300 RPM, relação 5:1.
+
+Saída ideal: 60 RPM, com torque multiplicado por 5 antes de considerar perdas.
+
+Implementar também transmissão multiplicadora de velocidade, permitindo inverter a relação.
+
+Não afirmar que uma transmissão aumenta velocidade e torque simultaneamente sem fonte externa de energia.
+
+## 3. Biblioteca de motores
+
+Adicionar componentes parametrizados com dimensões mecânicas reais.
+
+### Motores iniciais
+
+- NEMA 8.
+- NEMA 11.
+- NEMA 14.
+- NEMA 17.
+- NEMA 23.
+- 28BYJ-48.
+- Motores DC 130.
+- Motores DC 370.
+- Motores DC 775.
+- Micro servos SG90.
+- Servos MG90S.
+- Servos MG996R.
+
+Cada modelo deve conter, quando disponível:
+
+- Corpo representado em 3D.
+- Dimensões externas.
+- Comprimento do corpo.
+- Padrão de furação.
+- Diâmetro e comprimento do eixo.
+- Posição do eixo.
+- Rebaixo ou ressalto frontal.
+- Pontos de fixação.
+- Orientação de montagem.
+- Geometria necessária para verificar interferências.
+
+Os padrões NEMA definem principalmente dimensões de flange, portanto comprimento, eixo e características de fixação devem depender do modelo específico.
+
+Os motores devem ser componentes reutilizáveis e não apenas malhas 3D decorativas.
+
+## 4. Criação automática de suportes para motores
+
+Adicionar ferramenta "Criar suporte para motor".
+
+Funcionamento:
+
+1. Usuário seleciona um motor da biblioteca.
+2. Seleciona o tipo de suporte.
+3. Informa a espessura e as medidas desejadas.
+4. O sistema gera a geometria com o padrão correto de furação.
+5. O suporte pode ser editado posteriormente.
+
+Tipos de suporte:
+
+- Base plana.
+- Suporte em L.
+- Suporte em U.
+- Suporte vertical.
+- Suporte ajustável com furos oblongos.
+- Alojamento de motor.
+- Adaptador entre motores.
+- Suporte para motor com redução por engrenagens.
+
+Permitir criar uma base já perfurada para NEMA 17 ou 28BYJ-48 em poucos cliques.
+
+Verificar colisão entre parafusos, corpo do motor e estrutura impressa.
+
+## 5. Biblioteca de componentes eletrônicos
+
+Adicionar modelos 3D e footprints mecânicos para:
+
+- Arduino Uno.
+- Arduino Nano.
+- Arduino Mega.
+- ESP32 DevKit.
+- ESP8266 NodeMCU.
+- Raspberry Pi Pico.
+- Drivers A4988 e DRV8825.
+- Módulo ULN2003.
+- Driver L298N.
+- Pontes H TB6612FNG.
+- Microchaves fim de curso.
+- Sensores de proximidade.
+- Displays OLED.
+- Displays LCD.
+- Ventoinhas de 30, 40, 60 e 80 mm.
+- Conectores e bornes.
+
+Para cada componente, armazenar dimensões, posição dos furos de montagem, altura, conectores e áreas de acesso.
+
+Permitir gerar automaticamente:
+
+- Bases perfuradas.
+- Espaçadores.
+- Suportes.
+- Caixas.
+- Tampas.
+- Recortes para conectores.
+- Suportes para PCB.
+- Passagens para cabos.
+
+## 6. Sistema de montagem e encaixes
+
+Implementar um sistema de posicionamento inteligente entre peças.
+
+Recursos:
+
+- Alinhar eixos.
+- Centralizar furos.
+- Encaixar superfícies.
+- Coincidir pontos de montagem.
+- Girar peças com precisão.
+- Ajustar distâncias em milímetros.
+- Criar articulações.
+- Criar eixos de rotação.
+- Agrupar peças em conjuntos.
+- Fixar uma peça em relação a outra.
+
+Implementar restrições de montagem (mates/joints), mantendo as relações paramétricas entre peças.
+
+Exemplo:
+
+Ao posicionar o eixo de um NEMA 17 dentro de uma engrenagem, ambos devem permanecer concêntricos mesmo quando o motor for movimentado.
+
+## 7. Simulador de movimento e transmissão
+
+Adicionar modo "Simulação mecânica".
+
+Permitir definir componentes como:
+
+- Motor.
+- Engrenagem motora.
+- Engrenagem movida.
+- Eixo.
+- Polia.
+- Correia.
+- Articulação.
+- Peça fixa.
+
+A partir das relações mecânicas, simular:
+
+- Rotação.
+- Relação entre velocidades angulares.
+- Direção de movimento.
+- Transmissões de engrenagens.
+- Deslocamento linear por cremalheira.
+- Movimento de polias e correias.
+- Limites de curso.
+
+Criar controles:
+
+- Play/Pause.
+- RPM do motor.
+- Sentido de giro.
+- Velocidade de reprodução.
+- Visualização das articulações.
+
+Inicialmente usar simulação cinemática, baseada em relações e restrições. Posteriormente adicionar simulação dinâmica com massa, inércia, atrito e forças.
+
+Não apresentar a simulação cinemática como validação física de resistência ou de capacidade real do motor.
+
+## 8. Ferramentas de projeto para impressão 3D
+
+Adicionar recursos específicos para peças fabricadas por FDM:
+
+- Folga entre peças móveis.
+- Tolerância de encaixe.
+- Furos compensados para impressão.
+- Chanfros.
+- Filetes.
+- Encaixes por pressão (snap-fit).
+- Encaixes macho-fêmea.
+- Guias lineares.
+- Dobradiças impressas.
+- Alojamentos para rolamentos.
+- Suportes de eixos.
+- Espaçadores.
+- Buchas.
+- Adaptadores.
+- Caixas e tampas parametrizadas.
+
+Criar perfis de tolerância configuráveis por impressora, material e orientação de impressão, sem presumir que uma folga fixa funcione universalmente.
+
+## 9. Painel de propriedades dimensionais
+
+Todo objeto paramétrico deve permitir edição numérica.
+
+Usar milímetros como unidade padrão de modelagem e permitir entrada de medidas em outras unidades mediante conversão.
+
+Campos típicos:
+
+- Comprimento (mm).
+- Largura (mm).
+- Altura (mm).
+- Diâmetro (mm).
+- Raio (mm).
+- Espessura (mm).
+- Ângulo (graus).
+- Posição X/Y/Z.
+- Rotação X/Y/Z.
+- Folga e tolerância (mm).
+
+Toda alteração deve atualizar a geometria e suas dependências sem exigir que o usuário recrie a peça.
+
+## 10. Interface e experiência
+
+Integrar ao menu atual uma categoria chamada "Mecânica e Eletrônica", com subcategorias:
+
+- Fixadores e roscas.
+- Engrenagens e transmissões.
+- Motores.
+- Componentes eletrônicos.
+- Suportes e estruturas.
+- Encaixes.
+- Simulação mecânica.
+
+Ao selecionar um componente, abrir um painel lateral com parâmetros, pré-visualização e ações de inserção.
+
+Priorizar fluxos de poucos cliques.
+
+Exemplo: selecionar NEMA 17 → Criar suporte → Escolher base em L → Definir espessura 4 mm → Gerar.
+
+## 11. Requisitos de arquitetura
+
+Antes de implementar:
+
+1. Inspecionar toda a arquitetura atual do modelador.
+2. Identificar o motor de renderização 3D e a representação das geometrias.
+3. Identificar como objetos são criados, editados, salvos e exportados.
+4. Reutilizar o sistema existente de seleção, transformações, undo/redo e persistência.
+5. Definir uma interface comum para geradores paramétricos.
+6. Preservar a compatibilidade com os projetos existentes.
+
+Criar uma arquitetura modular, sugerida:
+
+- `parametric-core`
+- `fasteners`
+- `thread-generator`
+- `gear-generator`
+- `motor-library`
+- `electronics-library`
+- `mounting-generator`
+- `assembly-constraints`
+- `kinematics-engine`
+- `printing-tolerances`
+
+Adaptar os nomes e organização à estrutura real do projeto.
+
+A geometria deve permanecer editável por parâmetros após salvar e reabrir.
+
+Implementar operações booleanas robustas para furos, recortes e encaixes, evitando malhas inválidas ou não manifold.
+
+Manter separadas a representação visual de componentes, a geometria de fabricação e os metadados de engenharia.
+
+Preservar exportação STL e, quando tecnicamente viável, adicionar 3MF e formatos de geometria CAD apropriados.
+
+## 12. Planejamento de execução
+
+Implementar incrementalmente, sem quebrar o editor existente.
+
+**Fase 1 — Mecânica básica**
+- Furos dimensionados.
+- Parafusos e porcas.
+- Roscas métricas.
+- Alojamentos e insertos.
+- Engrenagens de dentes retos.
+- Biblioteca inicial NEMA 17 e 28BYJ-48.
+
+**Fase 2 — Montagem**
+- Suportes automáticos para motores.
+- Bibliotecas eletrônicas.
+- Alinhamento e restrições de montagem.
+- Posicionamento inteligente.
+
+**Fase 3 — Transmissão**
+- Cálculo de redução e multiplicação.
+- Polias e correias.
+- Cremalheiras.
+- Simulação cinemática.
+- Verificação básica de colisões.
+
+**Fase 4 — Recursos avançados**
+- Redutores planetários.
+- Simulação dinâmica.
+- Análise simplificada de cargas.
+- Assistentes autom
