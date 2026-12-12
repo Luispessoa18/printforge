@@ -6,14 +6,16 @@ export const EXTRUSION_SIZES = {
   4040: [20, 2, 2], 4080: [20, 2, 4], 3030: [30, 1, 1], 3060: [30, 1, 2],
 };
 
-// Medidas de um módulo (proporções do 2020: canal 6,2, aba 1,8, cavidade 11, profundidade 6, furo central 4,2)
+// Medidas de um módulo (proporções do 2020: canal 6,2, aba 1,8, cavidade 11, núcleo 9, escoras 2, furo central 4,2)
 export function extrusionDims(p) {
   const [M, nx, ny] = p.size === 'custom' ? [Number(p.module), Math.max(1, Math.round(p.nx)), Math.max(1, Math.round(p.ny))] : EXTRUSION_SIZES[p.size] || EXTRUSION_SIZES[2020];
   const a = Number(p.slotW) > 0 ? Number(p.slotW) : 0.31 * M; // abertura do canal
   const t = Number(p.lipT) > 0 ? Number(p.lipT) : 0.09 * M; // espessura da aba
-  const depth = Number(p.slotDepth) > 0 ? Number(p.slotDepth) : 0.3 * M; // da face ao fundo do canal
+  const core = Math.min(M - 2 * t - 2, Number(p.coreSize) > 0 ? Number(p.coreSize) : 0.45 * M); // quadrado central
+  const depth = Number(p.slotDepth) > 0 ? Number(p.slotDepth) : M / 2 - core / 2; // da face até o núcleo
   const b = Math.min(0.55 * M, M - 2 * 1.2); // largura da cavidade interna
-  return { M, nx, ny, a, t, depth, b, W: nx * M, H: ny * M };
+  const web = Number(p.webT) > 0 ? Number(p.webT) : 0.1 * M; // escoras diagonais núcleo ↔ cantos
+  return { M, nx, ny, a, t, depth, b, core, web, W: nx * M, H: ny * M };
 }
 
 // Seção do canal com a boca em y = 0 apontando para +y, entrando em -y
@@ -64,7 +66,30 @@ export function extrusionSection(w, p, settings, c = 0) {
     if (hd > 0) holes.push(CrossSection.circle(hd / 2 + c / 2, segmentsFor(hd, settings)).translate([x, y]));
     if (kd > 0) for (const [sx, sy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) holes.push(CrossSection.circle(kd / 2 + c / 2, segmentsFor(kd, settings)).translate([x + sx * cornerOffset(D), y + sy * cornerOffset(D)]));
   }
+  const outer = cs;
   if (cuts.length) cs = cs.subtract(CrossSection.union(cuts));
+  // núcleo + escoras diagonais: ligam os cantos ao centro (sem isso os cantos ficam soltos, presos só pelas abas)
+  const { core, web, b: cav } = D;
+  const back = [];
+  const grooves = [];
+  const vg = p.coreGroove !== false && (p.slot || 'vslot') !== 'none';
+  const g = Math.min(0.3 * core, 2.6);
+  for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
+    const x = -W / 2 + M * (i + 0.5), y = -H / 2 + M * (j + 0.5);
+    back.push(CrossSection.square([core, core], true).translate([x, y]));
+    const k = core / 2 - web / 2, q = Math.min(M / 2 - web, cav / 2 + web);
+    for (const [sx, sy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+      back.push(CrossSection.hull([CrossSection.circle(web / 2, 12).translate([x + sx * k, y + sy * k]), CrossSection.circle(web / 2, 12).translate([x + sx * q, y + sy * q])]));
+    }
+    // vinco em V no meio de cada face do núcleo que dá para um canal
+    if (vg) {
+      const notch = new CrossSection([ccw([[-g / 2, 0.01], [g / 2, 0.01], [0, -g / 2]])], 'Positive').translate([0, core / 2]);
+      const faces = [[0, j === ny - 1], [180, j === 0], [-90, i === nx - 1], [90, i === 0]];
+      for (const [ang, open] of faces) if (open) grooves.push(notch.rotate(ang).translate([x, y]));
+    }
+  }
+  cs = cs.add(CrossSection.union(back).intersect(outer));
+  if (grooves.length) cs = cs.subtract(CrossSection.union(grooves));
   if (holes.length) cs = cs.subtract(CrossSection.union(holes));
   return { cs, D };
 }
@@ -86,16 +111,17 @@ export function buildExtrusion(w, p, settings) {
   // pinos "lego": nos furos de canto (ou no central), saindo do topo de cada segmento menos o último
   const pinSet = () => {
     const pins = [];
-    const dPin = kd > 0 ? kd : hd;
-    if (!(dPin > 0)) return null;
-    const r = dPin / 2 - c / 2;
+    if (!(kd > 0) && !(hd > 0)) return null;
+    // ponta chanfrada para entrar fácil
+    const pin = (dPin, px, py) => {
+      const r = dPin / 2 - c / 2;
+      return Manifold.cylinder(pinL - 0.6, r, r, segmentsFor(dPin, settings)).add(Manifold.cylinder(0.6, r, Math.max(0.3, r - 0.5), segmentsFor(dPin, settings)).translate([0, 0, pinL - 0.6])).translate([px, py, 0]);
+    };
     for (let i = 0; i < D.nx; i++) for (let j = 0; j < D.ny; j++) {
       const x = -D.W / 2 + D.M * (i + 0.5), y = -D.H / 2 + D.M * (j + 0.5);
-      const spots = kd > 0 ? [[1, 1], [-1, 1], [1, -1], [-1, -1]].map(([sx, sy]) => [x + sx * cornerOffset(D), y + sy * cornerOffset(D)]) : [[x, y]];
-      for (const [px, py] of spots) {
-        // ponta chanfrada para entrar fácil
-        pins.push(Manifold.cylinder(pinL - 0.6, r, r, segmentsFor(dPin, settings)).add(Manifold.cylinder(0.6, r, r - 0.5, segmentsFor(dPin, settings)).translate([0, 0, pinL - 0.6])).translate([px, py, 0]));
-      }
+      // pino central (o mais forte) + pinos nos cantos (travam o giro)
+      if (hd > 0) pins.push(pin(hd, x, y));
+      if (kd > 0) for (const [sx, sy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) pins.push(pin(kd, x + sx * cornerOffset(D), y + sy * cornerOffset(D)));
     }
     return Manifold.union(pins);
   };

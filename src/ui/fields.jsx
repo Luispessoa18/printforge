@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useStore } from '../store.js';
+import ArtworkInput from './ArtworkInput.jsx';
 
 // Converte "1in", '0.5"', "2,5cm", "90°", "1.2rad" para a unidade do campo (mm ou graus)
 const LENGTH = { mm: 1, cm: 10, m: 1000, in: 25.4, '"': 25.4, pol: 25.4, ft: 304.8 };
@@ -89,7 +90,7 @@ export function FontPicker({ value, onChange }) {
   );
 }
 
-export function ParamForm({ schema, params, onChange, settings }) {
+export function ParamForm({ schema, params, onChange, settings, onArtworkBusy }) {
   return (
     <div className="form">
       {schema.map((d) => {
@@ -124,6 +125,13 @@ export function ParamForm({ schema, params, onChange, settings }) {
           case 'font':
             input = <FontPicker value={val} onChange={set} />;
             break;
+          case 'artwork':
+            return (
+              <div key={d.key} className="field wide">
+                <span>{d.label}</span>
+                <ArtworkInput label={d.label} value={val} onChange={set} onBusy={onArtworkBusy} />
+              </div>
+            );
           default:
             input = null;
         }

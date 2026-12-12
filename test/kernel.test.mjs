@@ -13,6 +13,8 @@ import { profilePoints, validateProfile, SKETCH_PLANES } from '../src/shared/ske
 import { JOINT_TYPES } from '../src/shared/joints.js';
 import { matrixOf } from '../src/geom.js';
 import { buildHingePip, buildHingePin } from '../src/kernel/mechanisms.js';
+import { mmuAssemblyPart, placed } from '../src/kernel/mmu.js';
+import { mmuFirmware, mmuLayout, mmuPlacement, mmuState, mmuSummary } from '../src/shared/mmu.js';
 
 const w = await Module(); w.setup();
 const { handlers } = createCore(w);
@@ -308,6 +310,97 @@ for (const part of Object.keys(ELECTRONICS)) ok((await ev(gen('eComponent', { pa
   const worm = solveTransmission({ rpm: 1000, torque: 0.1, ratio: 30, kind: 'worm', module: 1, wormStarts: 1 });
   ok(worm.stages[0].z2 === 30 && Math.abs(worm.rpmOut - 33.33) < 0.1, 'sem-fim 30:1');
 }
+// Garrafa, tampa e relevo são sólidos exportáveis.
+{
+  const bottle = (p) => gen('bottle', p);
+  const smooth = await ev(bottle({ part: 'body', closure: 'press', shape: 'oval' }));
+  const textured = await ev(bottle({ part: 'body', closure: 'press', shape: 'oval', bodyTexture: 'diamond' }));
+  ok(textured.solid && textured.volume > smooth.volume && textured.bbox[1][2] === 120, 'textura em relevo no corpo');
+  const artwork = { shapes: [{ c: [[[-5, -5], [5, -5], [5, 5], [-5, 5]], [[-2, -2], [2, -2], [2, 2], [-2, 2]]], r: 'EvenOdd' }] };
+  const decorated = await ev(bottle({ part: 'body', closure: 'press', shape: 'oval', bodyTexture: 'diamond', artwork }));
+  ok(decorated.solid && decorated.volume > textured.volume && decorated.bbox[0][1] < textured.bbox[0][1], 'imagem conformada à face frontal texturizada');
+
+  const cap = (p) => ev(bottle({ part: 'cap', closure: 'press', ...p }));
+  const plain = await cap({ capTexture: 'smooth' });
+  const diamond = await cap({});
+  const raised = await cap({ center: 'raised', centerRelief: 1.5 });
+  const recessed = await cap({ center: 'recessed', centerRelief: 1.5 });
+  ok(diamond.volume > plain.volume && diamond.indices.length > plain.indices.length, 'tampa com pontas de diamante em relevo');
+  ok(raised.volume > diamond.volume && raised.bbox[1][2] === 16.5, 'centro elevado na tampa');
+  ok(recessed.solid && recessed.volume < diamond.volume && recessed.bbox[0][2] === 0, 'centro rebaixado com apoio no perímetro');
+
+  const t = (z, rx = 0) => ({ position: [0, 0, z], rotation: [rx, 0, 0], scale: [1, 1, 1] });
+  const body = { node: bottle({ part: 'body' }), t: t(0) };
+  const probe = { node: gen('cylinder', { d: 8, h: 118 }), t: t(3.5) };
+  const bore = await handlers.intersectVolume({ a: body, b: probe, settings: S });
+  ok(bore.volume < 0.001, 'gargalo roscado aberto até a cavidade');
+  const seated = { node: bottle({ part: 'cap', capTexture: 'smooth' }), t: t(123, 180) };
+  const fit = await handlers.intersectVolume({ a: body, b: seated, settings: S });
+  ok(fit.volume < 0.01, 'roscas da garrafa e tampa encaixam na posição final');
+}
+
+// Seletor de filamentos: braço simples apertado pelo came logo à frente do rolamento.
+// As peças separadas não se tocam em nenhuma posição da volta (altura nominal e mais alta
+// do came), só o canal escolhido aperta e as peças de impressão ficam na mesa.
+{
+  const base = defaultParams('mmu');
+  const summary = mmuSummary(base);
+  const L = summary.layout;
+  ok(L.select.length === 4 && Math.abs(L.step - 72) < 1e-9, 'MMU: 4 canais + neutro a 72°');
+  ok(summary.warnings.length === 0, 'MMU padrão sem avisos: ' + summary.warnings.join(' | '));
+  const noNeutral = mmuLayout({ ...base, neutral: false });
+  ok(Math.abs(noNeutral.step - 90) < 1e-9 && noNeutral.select[0] === 0, 'MMU sem neutro: 90° e T1 na origem');
+  for (const camOffset of [0, base.camAdjust]) {
+    const p = { ...base, camOffset };
+    const piece = (role, k, theta) => placed(mmuAssemblyPart(w, p, S, role, k), mmuPlacement(p, role, k, theta, L));
+    const FIXED = ['base', 'leftWall', 'bulkhead', 'rightWall', 'topBeam', 'drive', 'pivot', 'motorPlate', 'camBlock', 'switches', 'selMotor', 'feedMotor'];
+    const fixed = Object.fromEntries(FIXED.map((r) => [r, piece(r, 0, 0)]));
+    const fil = L.x.channel.map((_, k) => piece('filament', k, 0));
+    const clash = [];
+    for (let i = 0; i < FIXED.length; i++) for (let j = i + 1; j < FIXED.length; j++) {
+      const v = fixed[FIXED[i]].intersect(fixed[FIXED[j]]).volume();
+      if (v > 0.05) clash.push(`${FIXED[i]} × ${FIXED[j]} ${v.toFixed(2)}`);
+    }
+    ok(!clash.length, `MMU (came ${camOffset} mm): chassi parafusado sem sobreposição: ${clash.join(' | ')}`);
+    for (let theta = 0; theta < 360; theta += 12) {
+      const hit = [];
+      const touch = (a, b, name) => { const v = a.intersect(b).volume(); if (v > 0.05) hit.push(`${name} ${v.toFixed(2)}`); };
+      const cam = piece('camshaft', 0, theta), home = piece('homeDisc', 0, theta);
+      for (const [name, m] of Object.entries(fixed)) { touch(cam, m, `cames × ${name}`); touch(home, m, `disco × ${name}`); }
+      L.x.channel.forEach((_, k) => {
+        const arm = piece('arm', k, theta), idler = piece('idler', k, theta);
+        for (const [name, m] of Object.entries(fixed)) { touch(arm, m, `braço ${k} × ${name}`); touch(idler, m, `rolamento ${k} × ${name}`); }
+        touch(arm, cam, `braço ${k} × cames`); touch(idler, cam, `rolamento ${k} × cames`); touch(idler, fil[k], `rolamento ${k} × filamento`);
+        if (k) touch(arm, piece('arm', k - 1, theta), `braço ${k} × braço ${k - 1}`);
+      });
+      ok(!hit.length, `MMU (came ${camOffset} mm) em ${theta}° sem interferência: ${hit.join(' | ')}`);
+    }
+  }
+  for (const camOffset of [-base.camAdjust, 0]) {
+    for (const [c, theta] of L.select.entries()) {
+      const state = mmuState({ ...base, camOffset }, theta, L);
+      ok(state.every((s, k) => (k === c ? s.pressing && s.squeeze > 0.25 : !s.pressing && s.gap > 0.5)), `MMU T${c + 1} (came ${camOffset} mm): só esse canal aperta`);
+    }
+  }
+  ok(mmuState(base, 0, L).every((s) => !s.pressing && s.gap > 1), 'MMU neutro: todos soltos');
+  ok(!mmuState({ ...base, camOffset: base.camAdjust }, L.select[0], L)[0].pressing, 'MMU: subir o came no máximo solta o aperto');
+  for (const part of ['base', 'leftWall', 'bulkhead', 'rightWall', 'topBeam', 'arm', 'camshaft', 'homeDisc', 'motorPlate', 'camBlock', 'splitter', 'plate']) {
+    const r = await ev(gen('mmu', { part, pose: 'print' }));
+    ok(r.solid && r.volume > 0 && Math.abs(r.bbox[0][2]) < 1e-6, `MMU ${part} sólido e na mesa`);
+  }
+  for (const part of ['leftWall', 'bulkhead', 'rightWall']) {
+    const r = await ev(gen('mmu', { part, pose: 'print' }));
+    const size = r.bbox[1].map((v, i) => v - r.bbox[0][i]);
+    ok(size[2] < 11 && size[0] < 80 && size[1] < 80, `MMU ${part} deitada e pequena`);
+  }
+  const basePrint = await ev(gen('mmu', { part: 'base', pose: 'print' }));
+  ok(basePrint.volume < 75000, 'MMU: base aliviada ' + basePrint.volume.toFixed(0));
+  const six = await ev(gen('mmu', { part: 'base', channels: 6, pitch: 16 }));
+  ok(six.solid && six.bbox[1][0] > 140, 'MMU com 6 canais');
+  const ino = mmuFirmware(base);
+  ok(ino.includes('const int CHANNELS = 4;') && ino.includes('72.00, 144.00, 216.00, 288.00') && ino.includes('#define DRIVER 2') && (ino.match(/{/g) || []).length === (ino.match(/}/g) || []).length, 'firmware do MMU com os ângulos do projeto');
+}
+
 // geradores
 for (const [g, p2] of [['gt2Pulley', { teeth: 16, hubD: 0 }], ['gt2Belt', { loop: '200' }], ['worm', { starts: 2, hand: 'left' }], ['linearGuide', { part: 'carriage' }]]) {
   const r = await ev(gen(g, p2));
@@ -606,6 +699,11 @@ ok(g3.warnings.some((x) => x.includes('adelgaçamento')), 'aviso de adelgaçamen
   const p2020 = await ev(gen('extrusion', { length: 100 }));
   ok(p2020.solid && Math.abs(p2020.bbox[1][0] - p2020.bbox[0][0] - 20) < 1e-6, 'perfil 2020: 20 mm');
   for (const slot of ['vslot', 'tslot', 'dovetail', 'rect', 'none']) ok((await ev(gen('extrusion', { slot, size: '2040', length: 50 }))).solid, `perfil 2040 ${slot}`);
+  const { extrusionSection } = await import('../src/kernel/extrusion.js');
+  for (const size of ['1515', '2020', '2040', '4040', '3030']) for (const slot of ['vslot', 'tslot', 'dovetail', 'rect']) {
+    const n = extrusionSection(w, { ...defaultParams('extrusion'), size, slot }, S).cs.extrude(1).decompose().length;
+    ok(n === 1, `perfil ${size} ${slot}: seção inteira, cantos ligados ao núcleo (${n} parte(s))`);
+  }
   const seg = await ev(gen('extrusion', { length: 300, segments: 3, layout: 'pieces' }));
   ok(seg.solid && Math.abs(seg.bbox[1][2] - (100 + 8)) < 0.05, 'perfil em 3 partes com pinos de 8 mm');
   const keys = await ev(gen('extrusion', { length: 200, segments: 2, joint: 'keys', layout: 'pieces' }));

@@ -15,6 +15,7 @@ function Pane({ view }) {
 }
 
 export default function Viewport() {
+  const simple = useStore((s) => s.workspace === 'simple');
   const ui = useStore((s) => s.ui);
   const sim = useStore((s) => s.sim);
   const collisions = useStore((s) => s.collisions);
@@ -33,8 +34,9 @@ export default function Viewport() {
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
   }, []);
+  const quad = !simple && ui.quadView;
   return <div className="cad-workspace">
-    <div className="cad-toolbar btnrow">
+    {!simple && <div className="cad-toolbar btnrow">
       <button className={ui.quadView ? 'on' : ''} onClick={() => setUi({ quadView: !ui.quadView })}>{ui.quadView ? '4 telas' : 'Vista única'}</button>
       {[['rectangle', 'Retângulo'], ['circle', 'Círculo'], ['polygon', 'Polígono']].map(([tool, label]) => <button key={tool} disabled={sim.active} className={d.tool === tool ? 'on' : ''} onClick={() => { setUi({ quadView: true, drawing: { ...d, tool: d.tool === tool ? null : tool, points: [], cursor: null } }); }}>{label}</button>)}
       <label>Extrusão <NumInput value={d.height} min={0.1} unit="mm" onChange={(height) => setDrawing({ height })} /></label>
@@ -42,13 +44,13 @@ export default function Viewport() {
       <label>Resultado <select value={d.operation || 'new'} onChange={(e) => setDrawing({ operation: e.target.value })}><option value="new">Nova peça</option><option value="union">Somar à selecionada</option><option value="cut">Cortar a selecionada</option></select></label>
       {d.tool === 'polygon' && <button disabled={d.points.length < 3} onClick={finishSketch}>Fechar / Enter</button>}
       {d.tool && <button onClick={() => setDrawing({ tool: null, points: [], cursor: null })}>Cancelar</button>}
+    </div>}
+    <div className={'viewport-grid' + (quad ? ' quad' : '')}>
+      {(quad ? ['top', 'iso', 'front', 'right'] : ['iso']).map((view) => <Pane key={view} view={view} />)}
     </div>
-    <div className={'viewport-grid' + (ui.quadView ? ' quad' : '')}>
-      {(ui.quadView ? ['top', 'iso', 'front', 'right'] : ['iso']).map((view) => <Pane key={view} view={view} />)}
-    </div>
-    <div className="cad-feedback">
+    {!simple && <div className="cad-feedback">
       {d.tool ? <span>Clique em uma vista ortogonal · {d.tool === 'polygon' ? 'vértices, Enter para fechar, Backspace desfaz ponto' : d.tool === 'circle' ? 'centro e raio' : 'dois cantos opostos'} · Snap {ui.snap ? '1 mm' : 'desligado'} · Esc cancela</span>
         : <button onClick={() => openSection('mech')}>{collisions.pending ? 'Verificando montagem…' : collisions.error ? 'Falha ao verificar colisões' : collisions.hits.length ? `${collisions.hits.length} interferência(s) na montagem` : collisions.skipped.length ? 'Verificação parcial da montagem' : 'Montagem sem interferências detectadas'}</button>}
-    </div>
+    </div>}
   </div>;
 }

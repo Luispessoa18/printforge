@@ -3,6 +3,7 @@ import { useStore } from './store.js';
 import Viewport from './viewport/Viewport.jsx';
 import TopBar from './ui/TopBar.jsx';
 import CreatePanel from './ui/CreatePanel.jsx';
+import { SimpleCreatePanel, SimpleInspector } from './ui/SimpleProjects.jsx';
 import ObjectTree from './ui/ObjectTree.jsx';
 import Inspector from './ui/Inspector.jsx';
 import SettingsPanel from './ui/SettingsPanel.jsx';
@@ -17,6 +18,7 @@ import { dropToBed, duplicateSelected, removeSelected } from './ops.js';
 
 export default function App() {
   const modal = useStore((s) => s.ui.modal);
+  const simple = useStore((s) => s.workspace === 'simple');
   const [dragOver, setDragOver] = useState(false);
 
   useEffect(() => {
@@ -62,7 +64,7 @@ export default function App() {
       <TopBar />
       <aside className="left">
         <ErrorBoundary>
-          <CreatePanel />
+          {simple ? <SimpleCreatePanel /> : <CreatePanel />}
           <ObjectTree />
         </ErrorBoundary>
       </aside>
@@ -74,11 +76,9 @@ export default function App() {
       <aside className="right">
         <div className="tabbody">
           <ErrorBoundary>
-            <Inspector />
+            {simple ? <SimpleInspector /> : <Inspector />}
           </ErrorBoundary>
-          <ErrorBoundary>
-            <MechPanel />
-          </ErrorBoundary>
+          {!simple && <ErrorBoundary><MechPanel /></ErrorBoundary>}
         </div>
       </aside>
       <StatusBar />

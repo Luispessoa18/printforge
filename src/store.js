@@ -18,9 +18,11 @@ export const nextColor = () => PALETTE[colorIdx++ % PALETTE.length];
 
 // malhas importadas ficam fora do estado reativo (são grandes)
 export const meshStore = new Map();
+const workspaceDocuments = new Map();
 
 export const useStore = create((set, get) => ({
   objects: [],
+  workspace: 'mechanical',
   selection: [],
   childPath: null, // [objId, i, j, ...] caminho até um filho dentro de booleanas
   settings: loadSettings(),
@@ -104,6 +106,26 @@ export const useStore = create((set, get) => ({
   },
 
   // ---------- configurações / ui ----------
+  switchWorkspace(workspace) {
+    const st = get();
+    if (workspace === st.workspace) return;
+    const { objects, history, selection } = st;
+    workspaceDocuments.set(st.workspace, { objects, history, selection });
+    const doc = workspaceDocuments.get(workspace) || { objects: [], history: { past: [], future: [] }, selection: [] };
+    set({
+      ...doc,
+      workspace,
+      childPath: null,
+      results: {},
+      analysis: {},
+      ghost: null,
+      sim: { ...st.sim, active: false, playing: false, driverId: null },
+      ui: {
+        ...st.ui, modal: null, faceEdit: null, cutPreview: null, paintImportant: false,
+        heatmap: false, supportPreview: false, drawing: { ...st.ui.drawing, tool: null, points: [], cursor: null },
+      },
+    });
+  },
   setSettings(patch) {
     const s = { ...get().settings, ...patch };
     localStorage.setItem('pf.settings', JSON.stringify(s));

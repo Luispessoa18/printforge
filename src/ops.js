@@ -1003,7 +1003,7 @@ export function saveProject() {
     const m = meshStore.get(id);
     if (m) meshes[id] = { positions: b64(m.positions), indices: m.indices ? b64(m.indices) : null };
   }
-  const proj = { app: 'PrintForge', version: PROJECT_VERSION, objects: st.objects.map(({ autoplace, ...o }) => o), settings: st.settings, meshes };
+  const proj = { app: 'PrintForge', version: PROJECT_VERSION, workspace: st.workspace, objects: st.objects.map(({ autoplace, ...o }) => o), settings: st.settings, meshes };
   download(JSON.stringify(proj), 'projeto.pfproj', 'application/json');
 }
 
@@ -1037,11 +1037,13 @@ export async function loadProject(proj) {
     meshStore.set(id, { positions, indices });
     await call('registerMesh', { id, positions, indices });
   }
-  if (proj.settings) S().setSettings(proj.settings);
-  S().setObjects(proj.objects.map((o) => {
+  const objects = proj.objects.map((o) => {
     const node = migrateNode(o.node);
     return node === o.node ? o : { ...o, node };
-  }));
+  });
+  if (proj.workspace === 'simple' || proj.workspace === 'mechanical') S().switchWorkspace(proj.workspace);
+  if (proj.settings) S().setSettings(proj.settings);
+  S().setObjects(objects);
   S().select(null);
 }
 

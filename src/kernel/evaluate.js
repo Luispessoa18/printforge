@@ -13,6 +13,8 @@ import { buildText } from './text.js';
 import { buildExtrusion } from './extrusion.js';
 import { buildAxisCarriage, buildAxisClearance, buildAxisEnd, buildCoupler } from './axis.js';
 import { edgedBox } from './shapes.js';
+import { buildBottle } from './bottle.js';
+import { buildMmu } from './mmu.js';
 import { activeToleranceProfile } from '../shared/standards/tolerances.js';
 
 // ---------- primitivas ----------
@@ -50,6 +52,8 @@ function buildPrimitive(w, gen, p, settings) {
 import { buildSketch } from './sketch.js';
 
 const GEN = {
+  bottle: (w, p, settings) => buildBottle(w, p, settings, buildSvg),
+  mmu: buildMmu,
   sketch: buildSketch,
   gear: buildGear, bevelGear: buildBevelGear, internalGear: buildInternalGear, rack: buildRack,
   bolt: buildBolt, boltHole: buildBoltHole, nut: buildNut, threadedHole: buildThreadedHole, thread: buildThread, hole: buildHole,

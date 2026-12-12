@@ -9,6 +9,8 @@ import { bearingOptions } from './standards/bearings.js';
 import { BELT_PROFILES, GT2_LOOPS } from './standards/drives.js';
 import { ELECTRONICS, electronicsOptions } from './standards/electronics.js';
 import { LEADSCREWS, leadscrewOptions } from './standards/leadscrews.js';
+import { bottleDefinition } from './bottle.js';
+import { mmuDefinition } from './mmu.js';
 
 export { METRIC, HEATSET };
 export const metricDiameter = (k) => parseFloat(k.slice(1).replace('_', '.'));
@@ -148,6 +150,8 @@ const holeIs = (...t) => (p) => t.includes(p.type);
 const helicalTap = (p) => p.type === 'tapped' && p.threadMode !== 'tapDrill';
 
 export const CATALOG = {
+  bottle: bottleDefinition,
+  mmu: mmuDefinition,
   // ---------- primitivas ----------
   cube: {
     label: 'Cubo', group: 'Primitivas',
@@ -650,9 +654,12 @@ export const CATALOG = {
       { key: 'slot', label: 'Canal (vinco)', type: 'select', default: 'vslot', options: [{ value: 'vslot', label: 'V-slot' }, { value: 'tslot', label: 'T-slot' }, { value: 'dovetail', label: 'Rabo de andorinha' }, { value: 'rect', label: 'Retangular' }, { value: 'none', label: 'Liso (sem canal)' }] },
       { key: 'slotW', label: 'Abertura do canal (0 = proporcional)', type: 'num', unit: 'mm', min: 0, step: 0.1, default: 0, showIf: (p) => p.slot !== 'none' },
       { key: 'lipT', label: 'Espessura da aba (0 = proporcional)', type: 'num', unit: 'mm', min: 0, step: 0.1, default: 0, showIf: (p) => ['vslot', 'tslot'].includes(p.slot) },
-      { key: 'slotDepth', label: 'Profundidade do canal (0 = proporcional)', type: 'num', unit: 'mm', min: 0, step: 0.5, default: 0, showIf: (p) => p.slot !== 'none' },
+      { key: 'slotDepth', label: 'Profundidade do canal (0 = até o núcleo)', type: 'num', unit: 'mm', min: 0, step: 0.5, default: 0, showIf: (p) => p.slot !== 'none' },
       { key: 'centerHole', label: 'Furo central (0 = sem; 4,2 = macho M5)', type: 'num', unit: 'mm', min: 0, step: 0.1, default: 4.2 },
-      { key: 'cornerHoles', label: 'Furos nos cantos (0 = sem)', type: 'num', unit: 'mm', min: 0, step: 0.1, default: 3 },
+      { key: 'cornerHoles', label: 'Furos nos cantos (0 = sem)', type: 'num', unit: 'mm', min: 0, step: 0.1, default: 2.2 },
+      { key: 'coreSize', label: 'Quadrado central (0 = proporcional)', type: 'num', unit: 'mm', min: 0, step: 0.5, default: 0 },
+      { key: 'webT', label: 'Espessura das escoras diagonais (0 = proporcional)', type: 'num', unit: 'mm', min: 0, step: 0.1, default: 0 },
+      { key: 'coreGroove', label: 'Vinco em V no fundo dos canais', type: 'bool', default: true, showIf: (p) => p.slot !== 'none' },
       { key: 'cornerR', label: 'Raio das quinas', type: 'num', unit: 'mm', min: 0, step: 0.5, default: 1.5 },
       { key: 'length', label: 'Comprimento total', type: 'num', unit: 'mm', min: 5, default: 200 },
       { key: 'segments', label: 'Dividir em partes', type: 'int', min: 1, max: 20, default: 1 },

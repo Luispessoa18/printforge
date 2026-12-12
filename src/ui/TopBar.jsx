@@ -6,6 +6,8 @@ import { Icon } from './icons.jsx';
 
 export default function TopBar() {
   const ui = useStore((s) => s.ui);
+  const simple = useStore((s) => s.workspace === 'simple');
+  const switchWorkspace = useStore((s) => s.switchWorkspace);
   const setUi = useStore((s) => s.setUi);
   const canUndo = useStore((s) => s.history.past.length > 0);
   const canRedo = useStore((s) => s.history.future.length > 0);
@@ -42,8 +44,12 @@ export default function TopBar() {
   return (
     <header className="topbar">
       <div className="brand">
-        <span className="logo">◆</span> PrintForge <small>MVP</small>
+        <span className="logo">◆</span> PrintForge
       </div>
+      <nav className="group seg" aria-label="Área de trabalho">
+        <button className={!simple ? 'on' : ''} aria-pressed={!simple} onClick={() => switchWorkspace('mechanical')}>Mecânica</button>
+        <button className={simple ? 'on' : ''} aria-pressed={simple} onClick={() => { setArrange(false); switchWorkspace('simple'); }}>Projetos simples</button>
+      </nav>
       <div className="group">
         <button onClick={() => pickFiles('.stl,.3mf,.svg,.pfproj,.json,.ttf,.otf,.woff')} title="Importar STL, 3MF, SVG, fonte ou projeto">
           <Icon name="import" /> Importar
@@ -68,7 +74,7 @@ export default function TopBar() {
         <button disabled={!canUndo} onClick={undo} title="Desfazer (Ctrl+Z)"><Icon name="undo" /></button>
         <button disabled={!canRedo} onClick={redo} title="Refazer (Ctrl+Y)"><Icon name="redo" /></button>
       </div>
-      <div className="group seg">
+      {!simple && <div className="group seg">
         {[
           ['translate', 'Mover (W)', 'move'],
           ['rotate', 'Girar (E)', 'rotate'],
@@ -78,8 +84,8 @@ export default function TopBar() {
             <Icon name={ic} />
           </button>
         ))}
-      </div>
-      <div className="group">
+      </div>}
+      {!simple && <div className="group">
         <label className="toggle" title="Grade de 1 mm / 15°">
           <input type="checkbox" checked={ui.snap} onChange={(e) => setUi({ snap: e.target.checked })} /> Snap
         </label>
@@ -126,7 +132,7 @@ export default function TopBar() {
             </div>
           )}
         </div>
-      </div>
+      </div>}
       <div className="group">
         <button onClick={() => setUi({ modal: { type: 'settings' } })} title="Impressora, fatiamento, folgas e tolerâncias"><Icon name="gear" /> Config.</button>
       </div>

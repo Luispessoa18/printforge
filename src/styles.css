@@ -35,6 +35,25 @@ input, select, textarea { font: inherit; color: var(--text); }
 .topbar { grid-area: top; display: flex; align-items: center; gap: 14px; padding: 0 12px; background: var(--panel); border-bottom: 1px solid var(--line); }
 .brand { font-weight: 600; letter-spacing: 0.02em; display: flex; align-items: center; gap: 8px; margin-right: 6px; white-space: nowrap; }
 .brand .logo { color: var(--accent); font-size: 16px; }
+.topbar nav button { white-space: nowrap; }
+.project-card { display: grid; width: calc(100% - 20px); gap: 6px; margin: 10px; padding: 14px; text-align: left; border: 1px solid var(--line2); border-radius: 6px; background: var(--panel); }
+.project-card:hover { border-color: var(--accent); }
+.project-card span { color: var(--muted); font-size: 12px; }
+.simple-inspector, .simple-hint { padding: 10px; }
+.simple-inspector h3 { margin-bottom: 12px; }
+.mmu-info { display: grid; gap: 8px; margin-top: 12px; }
+.mmu-info h5 { margin: 6px 0 0; }
+.mmu-sim { display: grid; gap: 8px; margin: 10px 0; }
+.mmu-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+.mmu-buttons button { min-width: 52px; height: 30px; padding: 0 10px; color: var(--text); background: var(--panel2); border: 1px solid var(--line2); border-bottom: 3px solid var(--chip, var(--line2)); border-radius: 5px; cursor: pointer; }
+.mmu-buttons button:hover { background: #232835; }
+.mmu-buttons button.on { border-color: var(--chip, var(--accent)); background: var(--accent); color: #fff; }
+.mmu-info button:not(.primary) { height: 30px; padding: 0 10px; color: var(--text); background: var(--panel2); border: 1px solid var(--line2); border-radius: 5px; cursor: pointer; }
+.mmu-dot { display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 50%; }
+.mmu-press { color: var(--accent); font-weight: 600; }
+.artwork-input { display: grid; gap: 6px; }
+.artwork-input input { width: 100%; }
+.artwork-input small { overflow-wrap: anywhere; }
 .brand small { font: 500 10px var(--mono); color: var(--faint); border: 1px solid var(--line2); padding: 1px 5px; border-radius: 3px; }
 .group { display: flex; align-items: center; gap: 4px; }
 .group + .group { padding-left: 12px; border-left: 1px solid var(--line); }

@@ -23,7 +23,7 @@ async function evaluateObject(obj, key, settings) {
   st.setResult(obj.id, { ...(st.results[obj.id] || {}), pending: true });
   try {
     const r = await call('evaluate', { node: obj.node, settings });
-    if (inflight.get(obj.id) !== key) return;
+    if (inflight.get(obj.id) !== key || !useStore.getState().objects.some((o) => o.id === obj.id)) return;
     useStore.getState().setResult(obj.id, { ...r, key, pending: false, error: null });
     if (useStore.getState().objects.some((o) => o.mate)) useStore.getState().resolveMates();
     const cur = useStore.getState().objects.find((o) => o.id === obj.id);
@@ -34,7 +34,7 @@ async function evaluateObject(obj, key, settings) {
     }
     else if (cur && useStore.getState().ui.keepOnBed && !cur.tool && !cur.noDrop && !r.meta?.tool) dropToBed(obj.id, { commit: false });
   } catch (e) {
-    if (inflight.get(obj.id) !== key) return;
+    if (inflight.get(obj.id) !== key || !useStore.getState().objects.some((o) => o.id === obj.id)) return;
     const prev = useStore.getState().results[obj.id] || {};
     useStore.getState().setResult(obj.id, { ...prev, key, pending: false, error: e.message });
   } finally {

@@ -34,6 +34,91 @@ try {
   await pause(2500);
   await wait('!!window.__pf && document.querySelectorAll("canvas").length === 4', 'stable app');
   console.log('PASS four canvases, app loaded');
+  await evaluate("window.__pf.ops.addGen('cube', {}, 'Peça mecânica')");
+  await clickText('Projetos simples');
+  await wait("window.__pf?.useStore.getState().workspace === 'simple' && document.querySelectorAll('canvas').length === 1", 'simple workspace');
+  if (await evaluate('window.__pf.useStore.getState().objects.length')) throw new Error('As duas áreas compartilham objetos.');
+  await evaluate("document.querySelector('.project-card').click()");
+  await clickText('Gerar modelo');
+  const bottleReady = "(s => s.objects.length === 1 && s.results[s.objects[0].id]?.solid && !s.results[s.objects[0].id]?.pending)(window.__pf.useStore.getState())";
+  await wait(bottleReady, 'bottle geometry');
+  await evaluate(`(() => {
+    const field = label => [...document.querySelectorAll('.simple-inspector label')].find(e => e.querySelector('span')?.textContent === label).querySelector('select');
+    for (const [label, value] of [['Textura da garrafa', 'ribs'], ['Centro da tampa', 'raised']]) {
+      const select = field(label);
+      select.value = value;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    const transfer = new DataTransfer();
+    transfer.items.add(new File(['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><path d="M0 0H20V20H0Z"/></svg>'], 'marca.svg', { type: 'image/svg+xml' }));
+    const input = document.querySelector('.simple-inspector input[type=file]');
+    input.files = transfer.files;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  })()`);
+  await wait(`(s => s.objects[0]?.node.params.artwork?.name === 'marca.svg' && s.objects[0].node.params.center === 'raised' && s.results[s.objects[0].id]?.key?.includes('marca.svg') && !s.results[s.objects[0].id]?.error)(window.__pf.useStore.getState())`, 'artwork and cap edits');
+  const raster = await evaluate(`(async () => {
+    const { readArtwork } = await import('/src/io/artwork.js');
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 12;
+    const ctx = canvas.getContext('2d');
+    ctx.fillRect(2, 3, 8, 6);
+    const blob = await new Promise(resolve => canvas.toBlob(resolve));
+    return (await readArtwork(new File([blob], 'marca.png', { type: 'image/png' }))).shapes[0].c.length;
+  })()`);
+  if (raster !== 6) throw new Error('O PNG não foi convertido em contornos.');
+  await clickText('Mecânica');
+  await wait("window.__pf.useStore.getState().objects[0]?.name === 'Peça mecânica'", 'restore mechanical workspace');
+  await clickText('Projetos simples');
+  await wait(`(s => s.objects[0]?.node.params.artwork?.name === 'marca.svg')(window.__pf.useStore.getState())`, 'restore simple workspace');
+  await evaluate(`(async () => {
+    const { ops } = window.__pf;
+    const createURL = URL.createObjectURL;
+    const click = HTMLAnchorElement.prototype.click;
+    let saved;
+    try {
+      URL.createObjectURL = blob => { saved = blob; return createURL.call(URL, blob); };
+      HTMLAnchorElement.prototype.click = () => {};
+      ops.saveProject();
+    } finally {
+      URL.createObjectURL = createURL;
+      HTMLAnchorElement.prototype.click = click;
+    }
+    const project = JSON.parse(await saved.text());
+    window.__pf.useStore.getState().switchWorkspace('mechanical');
+    await ops.loadProject(project);
+  })()`);
+  await wait(`(s => s.workspace === 'simple' && s.objects[0]?.node.params.artwork?.name === 'marca.svg')(window.__pf.useStore.getState())`, 'bottle project round trip');
+  console.log('PASS separate workspaces, editable bottle and SVG/PNG relief');
+  await evaluate("window.__pf.useStore.getState().setObjects([]); document.querySelectorAll('.project-card')[1].click()");
+  await clickText('Gerar modelo');
+  const mmuReady = "(s => s.objects.length > 20 && s.objects.every(o => o.mmu && s.results[o.id]?.solid && !s.results[o.id]?.pending))(window.__pf.useStore.getState())";
+  await wait(mmuReady, 'MMU separate parts');
+  await clickText('T2');
+  await wait("(s => s.objects.every(o => Math.abs(o.mmu.theta - 144) < 1e-6))(window.__pf.useStore.getState())", 'MMU selector turns to T2');
+  await wait("[...document.querySelectorAll('.mmu-sim td')].filter(td => td.textContent.startsWith('Apertando')).length === 1", 'MMU only T2 pressing');
+  const zipSize = await evaluate(`(async () => {
+    const { exportMmuPackage } = await import('/src/mmuOps.js');
+    const createURL = URL.createObjectURL;
+    const click = HTMLAnchorElement.prototype.click;
+    let saved;
+    try {
+      URL.createObjectURL = blob => { saved = blob; return createURL.call(URL, blob); };
+      HTMLAnchorElement.prototype.click = () => {};
+      await exportMmuPackage(window.__pf.useStore.getState().objects[0].mmu.group);
+    } finally {
+      URL.createObjectURL = createURL;
+      HTMLAnchorElement.prototype.click = click;
+    }
+    return saved.size;
+  })()`);
+  if (!(zipSize > 10000)) throw new Error('Pacote do MMU não foi gerado.');
+  await evaluate("window.dispatchEvent(new Event('pf:frame'))");
+  await pause(600);
+  const mmuShot = await send('Page.captureScreenshot', { format: 'png' });
+  fs.writeFileSync(path.join(os.tmpdir(), 'printforge-mmu-preview.png'), Buffer.from(mmuShot.data, 'base64'));
+  console.log('PASS MMU separate parts, T1-T4 simulation and print package');
+  await clickText('Mecânica');
+  await evaluate('window.__pf.useStore.getState().setObjects([])');
   await clickText('Retângulo');
   const rect = await evaluate(`(() => { const r = document.querySelector('.view-canvas canvas').getBoundingClientRect(); return {x:r.x,y:r.y,w:r.width,h:r.height}; })()`);
   await click(rect.x + rect.w * 0.35, rect.y + rect.h * 0.4);
@@ -51,7 +136,7 @@ try {
   await evaluate(`window.__pf.useStore.getState().setObjects(list=>list.map(o=>({...o,autoplace:false,noDrop:true,t:{position:[0,0,0],rotation:[0,0,0],scale:[1,1,1]}})))`);
   await wait('!window.__pf.useStore.getState().collisions.pending && window.__pf.useStore.getState().collisions.hits.length===1', 'static collision');
   console.log('PASS automatic static solid collision');
-  await evaluate(`(() => { const s=window.__pf.useStore.getState(); window.__pf.useStore.setState({selection:s.objects.map(o=>o.id)}); window.__pf.ops.mateSelected('hinge'); s.setSim({driverId:s.objects[1].id}); s.setUi({rightTab:'mech'}); })()`);
+  await evaluate(`(() => { const s=window.__pf.useStore.getState(); window.__pf.useStore.setState({selection:s.objects.map(o=>o.id)}); window.__pf.ops.mateSelected('hinge'); s.setSim({driverId:s.objects[1].id}); document.querySelector('.cad-feedback button').click(); })()`);
   await wait(`Array.from(document.querySelectorAll('button')).some(b=>b.textContent.trim()==='Verificar e Play')`, 'simulation panel');
   await clickText('Verificar e Play');
   await wait(`document.body.textContent.includes('Há interferência na posição inicial')`, 'blocked initial collision');
